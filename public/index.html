@@ -1,43 +1,755 @@
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    <meta
-      name="description"
-      content="Web site created using create-react-app"
-    />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-    <!--
-      Notice the use of %PUBLIC_URL% in the tags above.
-      It will be replaced with the URL of the `public` folder during the build.
-      Only files inside the `public` folder can be referenced from the HTML.
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>코드 메모장</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .code-editor {
+            font-family: 'Courier New', monospace;
+            line-height: 1.5;
+        }
+        .resizer {
+            width: 5px;
+            background: #e5e7eb;
+            cursor: col-resize;
+            transition: background-color 0.2s;
+        }
+        .resizer:hover {
+            background: #9ca3af;
+        }
+        .autocomplete-dropdown {
+            position: absolute;
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            min-width: 200px;
+        }
+        .autocomplete-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f3f4f6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .autocomplete-item:hover, .autocomplete-item.selected {
+            background: #3b82f6;
+            color: white;
+        }
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+        .tag-name {
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+        }
+        .tag-description {
+            font-size: 0.75rem;
+            opacity: 0.7;
+        }
+        .syntax-highlight {
+            color: #1f2937;
+        }
+        .syntax-tag {
+            color: #dc2626;
+        }
+        .syntax-attribute {
+            color: #059669;
+        }
+        .syntax-string {
+            color: #7c3aed;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto p-4">
+        <!-- Header -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-4">
+            <h1 class="text-2xl font-bold text-gray-800 mb-2">📝 고급 코드 메모장</h1>
+            <p class="text-gray-600">자동완성과 크기 조절이 가능한 코드 에디터입니다!</p>
+        </div>
 
-      Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-      work correctly both with client-side routing and a non-root public URL.
-      Learn how to configure a non-root public URL by running `npm run build`.
-    -->
-    <title>React App</title>
-  </head>
-  <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
-    <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
+        <!-- Main Content -->
+        <div class="flex gap-4 h-[calc(100vh-200px)]">
+            <!-- Left Panel - Instructions -->
+            <div class="bg-white rounded-lg shadow-md p-6 w-80 flex-shrink-0">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">💡 사용 방법</h2>
+                <div class="space-y-3 text-gray-700 text-sm">
+                    <div class="flex items-start space-x-2">
+                        <span class="text-blue-500 font-bold">1.</span>
+                        <span>가운데 영역에 HTML 코드를 입력하세요</span>
+                    </div>
+                    <div class="flex items-start space-x-2">
+                        <span class="text-blue-500 font-bold">2.</span>
+                        <span>&lt;를 입력하면 자동완성 목록이 나타납니다</span>
+                    </div>
+                    <div class="flex items-start space-x-2">
+                        <span class="text-blue-500 font-bold">3.</span>
+                        <span>화살표 키로 선택하고 Enter로 확정</span>
+                    </div>
+                    <div class="flex items-start space-x-2">
+                        <span class="text-blue-500 font-bold">4.</span>
+                        <span>경계선을 드래그해서 크기 조절</span>
+                    </div>
+                </div>
 
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
+                <!-- Stats -->
+                <div class="mt-4 p-3 bg-gray-50 rounded-lg">
+                    <h3 class="font-semibold text-gray-800 mb-2 text-sm">📊 통계</h3>
+                    <div class="grid grid-cols-1 gap-2 text-xs">
+                        <div>
+                            <span class="text-gray-600">글자수:</span>
+                            <span id="charCount" class="font-bold text-blue-600">0</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-600">줄 수:</span>
+                            <span id="lineCount" class="font-bold text-green-600">1</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-600">HTML 태그:</span>
+                            <span id="tagCount" class="font-bold text-purple-600">0</span>
+                        </div>
+                    </div>
+                </div>
 
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
-  </body>
+                <!-- Action Buttons -->
+                <div class="mt-4 space-y-2">
+                    <button onclick="updatePreview()" class="w-full bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg font-medium transition-colors duration-200 flex items-center justify-center space-x-2 text-sm">
+                        <span>👁️</span>
+                        <span>미리보기 업데이트</span>
+                    </button>
+                    <button onclick="copyCode()" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg font-medium transition-colors duration-200 flex items-center justify-center space-x-2 text-sm">
+                        <span>📋</span>
+                        <span>코드 복사</span>
+                    </button>
+                    <button onclick="clearCode()" class="w-full bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg font-medium transition-colors duration-200 flex items-center justify-center space-x-2 text-sm">
+                        <span>🗑️</span>
+                        <span>내용 지우기</span>
+                    </button>
+                    <button onclick="formatCode()" class="w-full bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg font-medium transition-colors duration-200 flex items-center justify-center space-x-2 text-sm">
+                        <span>✨</span>
+                        <span>코드 정리</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Resizable Middle Panel - Code Editor -->
+            <div id="codePanel" class="bg-white rounded-lg shadow-md p-4 flex-1 min-w-0 relative">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800">✏️ 코드 입력 (자동완성 지원)</h2>
+                    <div class="flex space-x-1">
+                        <button onclick="toggleWrap()" id="wrapBtn" class="px-2 py-1 text-xs bg-gray-200 hover:bg-gray-300 rounded transition-colors duration-200">
+                            줄바꿈
+                        </button>
+                        <button onclick="toggleTheme()" id="themeBtn" class="px-2 py-1 text-xs bg-gray-200 hover:bg-gray-300 rounded transition-colors duration-200">
+                            다크
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="relative h-full">
+                    <textarea 
+                        id="codeInput" 
+                        class="code-editor w-full h-full resize-none border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm"
+                        placeholder="HTML 코드를 입력하세요... (< 를 입력하면 자동완성이 나타납니다)
+
+예시:
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Page</title>
+</head>
+<body>
+    <h1>Hello World!</h1>
+    <p>여기에 내용을 작성하세요.</p>
+</body>
+</html>"
+                        oninput="updateStats(); autoUpdatePreview(); handleInput(event)"
+                        onkeydown="handleKeyDown(event)"
+                        onblur="hideAutocomplete()"
+                    ></textarea>
+                    
+                    <!-- Autocomplete Dropdown -->
+                    <div id="autocompleteDropdown" class="autocomplete-dropdown" style="display: none;"></div>
+                </div>
+            </div>
+
+            <!-- Resizer -->
+            <div id="resizer" class="resizer"></div>
+
+            <!-- Right Panel - Live Preview -->
+            <div id="previewPanel" class="bg-white rounded-lg shadow-md p-4 flex-1 min-w-0">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800">👁️ 실시간 미리보기</h2>
+                    <button onclick="openInNewTab()" class="px-2 py-1 text-xs bg-green-200 hover:bg-green-300 rounded transition-colors duration-200">
+                        새 탭에서 열기
+                    </button>
+                </div>
+                
+                <div class="border border-gray-300 rounded-lg h-full bg-white overflow-hidden">
+                    <iframe 
+                        id="previewFrame" 
+                        class="w-full h-full border-0"
+                        sandbox="allow-scripts allow-same-origin"
+                        srcdoc="<div style='padding: 20px; text-align: center; color: #666; font-family: Arial, sans-serif;'>
+                            <h3>🎨 미리보기 영역</h3>
+                            <p>왼쪽에 HTML 코드를 입력하면<br>여기에 결과가 표시됩니다!</p>
+                            <div style='margin-top: 20px; padding: 15px; background: #f0f9ff; border-radius: 8px; border-left: 4px solid #3b82f6;'>
+                                <p style='margin: 0; font-size: 14px;'><strong>💡 팁:</strong> &lt;를 입력하면 자동완성이 나타납니다!</p>
+                            </div>
+                        </div>"
+                    ></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Message -->
+    <div id="successMessage" class="fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300">
+        <span id="messageText">복사되었습니다!</span>
+    </div>
+
+    <script>
+        let isDarkMode = false;
+        let isWrapEnabled = true;
+        let autoUpdateTimeout;
+        let autocompleteVisible = false;
+        let selectedIndex = -1;
+        let currentSuggestions = [];
+
+        // HTML Tags and Attributes Database
+        const htmlTags = {
+            'html': { desc: 'HTML 문서의 루트 요소', attrs: ['lang', 'dir'] },
+            'head': { desc: '문서의 메타데이터 컨테이너', attrs: [] },
+            'title': { desc: '문서의 제목', attrs: [] },
+            'body': { desc: '문서의 본문 내용', attrs: ['onload', 'onunload'] },
+            'h1': { desc: '가장 큰 제목', attrs: ['id', 'class', 'style'] },
+            'h2': { desc: '두 번째 큰 제목', attrs: ['id', 'class', 'style'] },
+            'h3': { desc: '세 번째 큰 제목', attrs: ['id', 'class', 'style'] },
+            'h4': { desc: '네 번째 큰 제목', attrs: ['id', 'class', 'style'] },
+            'h5': { desc: '다섯 번째 큰 제목', attrs: ['id', 'class', 'style'] },
+            'h6': { desc: '가장 작은 제목', attrs: ['id', 'class', 'style'] },
+            'p': { desc: '문단', attrs: ['id', 'class', 'style'] },
+            'div': { desc: '블록 레벨 컨테이너', attrs: ['id', 'class', 'style'] },
+            'span': { desc: '인라인 컨테이너', attrs: ['id', 'class', 'style'] },
+            'a': { desc: '링크', attrs: ['href', 'target', 'id', 'class', 'style'] },
+            'img': { desc: '이미지', attrs: ['src', 'alt', 'width', 'height', 'id', 'class', 'style'] },
+            'ul': { desc: '순서 없는 목록', attrs: ['id', 'class', 'style'] },
+            'ol': { desc: '순서 있는 목록', attrs: ['id', 'class', 'style'] },
+            'li': { desc: '목록 항목', attrs: ['id', 'class', 'style'] },
+            'table': { desc: '표', attrs: ['id', 'class', 'style'] },
+            'tr': { desc: '표 행', attrs: ['id', 'class', 'style'] },
+            'td': { desc: '표 셀', attrs: ['colspan', 'rowspan', 'id', 'class', 'style'] },
+            'th': { desc: '표 헤더 셀', attrs: ['colspan', 'rowspan', 'id', 'class', 'style'] },
+            'form': { desc: '폼', attrs: ['action', 'method', 'id', 'class', 'style'] },
+            'input': { desc: '입력 필드', attrs: ['type', 'name', 'value', 'placeholder', 'id', 'class', 'style'] },
+            'button': { desc: '버튼', attrs: ['type', 'onclick', 'id', 'class', 'style'] },
+            'textarea': { desc: '여러 줄 텍스트 입력', attrs: ['rows', 'cols', 'placeholder', 'id', 'class', 'style'] },
+            'select': { desc: '드롭다운 목록', attrs: ['name', 'id', 'class', 'style'] },
+            'option': { desc: '선택 옵션', attrs: ['value', 'selected'] },
+            'br': { desc: '줄바꿈', attrs: [] },
+            'hr': { desc: '수평선', attrs: ['id', 'class', 'style'] },
+            'strong': { desc: '강조 (굵게)', attrs: ['id', 'class', 'style'] },
+            'em': { desc: '강조 (기울임)', attrs: ['id', 'class', 'style'] },
+            'code': { desc: '코드', attrs: ['id', 'class', 'style'] },
+            'pre': { desc: '미리 서식된 텍스트', attrs: ['id', 'class', 'style'] },
+            'blockquote': { desc: '인용문', attrs: ['cite', 'id', 'class', 'style'] },
+            'script': { desc: '스크립트', attrs: ['src', 'type'] },
+            'style': { desc: 'CSS 스타일', attrs: ['type'] },
+            'link': { desc: '외부 리소스 링크', attrs: ['rel', 'href', 'type'] },
+            'meta': { desc: '메타데이터', attrs: ['name', 'content', 'charset', 'http-equiv'] },
+            'section': { desc: '섹션', attrs: ['id', 'class', 'style'] },
+            'article': { desc: '독립적인 콘텐츠', attrs: ['id', 'class', 'style'] },
+            'header': { desc: '헤더', attrs: ['id', 'class', 'style'] },
+            'footer': { desc: '푸터', attrs: ['id', 'class', 'style'] },
+            'nav': { desc: '네비게이션', attrs: ['id', 'class', 'style'] },
+            'aside': { desc: '사이드바', attrs: ['id', 'class', 'style'] },
+            'main': { desc: '메인 콘텐츠', attrs: ['id', 'class', 'style'] }
+        };
+
+        // Initialize resizer
+        function initResizer() {
+            const resizer = document.getElementById('resizer');
+            const codePanel = document.getElementById('codePanel');
+            const previewPanel = document.getElementById('previewPanel');
+            let isResizing = false;
+
+            resizer.addEventListener('mousedown', (e) => {
+                isResizing = true;
+                document.addEventListener('mousemove', handleResize);
+                document.addEventListener('mouseup', stopResize);
+                e.preventDefault();
+            });
+
+            function handleResize(e) {
+                if (!isResizing) return;
+                
+                const container = resizer.parentElement;
+                const containerRect = container.getBoundingClientRect();
+                const newCodeWidth = e.clientX - containerRect.left - 320 - 16; // 320px for left panel + gap
+                const minWidth = 300;
+                const maxWidth = containerRect.width - 320 - 300 - 32; // leave space for preview
+
+                if (newCodeWidth >= minWidth && newCodeWidth <= maxWidth) {
+                    codePanel.style.flexBasis = newCodeWidth + 'px';
+                    codePanel.style.flexGrow = '0';
+                    codePanel.style.flexShrink = '0';
+                }
+            }
+
+            function stopResize() {
+                isResizing = false;
+                document.removeEventListener('mousemove', handleResize);
+                document.removeEventListener('mouseup', stopResize);
+            }
+        }
+
+        // Handle input for autocomplete
+        function handleInput(event) {
+            const textarea = event.target;
+            const cursorPos = textarea.selectionStart;
+            const text = textarea.value;
+            const beforeCursor = text.substring(0, cursorPos);
+            
+            // Check if we should show autocomplete
+            if (beforeCursor.endsWith('<')) {
+                showAutocomplete(textarea, '');
+            } else {
+                // Check for partial tag
+                const match = beforeCursor.match(/<([a-zA-Z]*)$/);
+                if (match) {
+                    showAutocomplete(textarea, match[1]);
+                } else {
+                    // Check for attributes
+                    const attrMatch = beforeCursor.match(/<([a-zA-Z]+)([^>]*)\s([a-zA-Z]*)$/);
+                    if (attrMatch) {
+                        showAttributeAutocomplete(textarea, attrMatch[1], attrMatch[3]);
+                    } else {
+                        hideAutocomplete();
+                    }
+                }
+            }
+        }
+
+        // Show autocomplete dropdown
+        function showAutocomplete(textarea, partial) {
+            const dropdown = document.getElementById('autocompleteDropdown');
+            const rect = textarea.getBoundingClientRect();
+            const cursorPos = getCursorPosition(textarea);
+            
+            // Filter tags based on partial input
+            currentSuggestions = Object.keys(htmlTags).filter(tag => 
+                tag.toLowerCase().startsWith(partial.toLowerCase())
+            ).slice(0, 10);
+
+            if (currentSuggestions.length === 0) {
+                hideAutocomplete();
+                return;
+            }
+
+            // Create dropdown content
+            dropdown.innerHTML = currentSuggestions.map((tag, index) => `
+                <div class="autocomplete-item ${index === 0 ? 'selected' : ''}" data-tag="${tag}" data-index="${index}">
+                    <div>
+                        <div class="tag-name">&lt;${tag}&gt;</div>
+                        <div class="tag-description">${htmlTags[tag].desc}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Position dropdown
+            dropdown.style.left = (cursorPos.left) + 'px';
+            dropdown.style.top = (cursorPos.top + 20) + 'px';
+            dropdown.style.display = 'block';
+            
+            autocompleteVisible = true;
+            selectedIndex = 0;
+
+            // Add click handlers
+            dropdown.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    insertTag(textarea, item.dataset.tag, partial);
+                });
+            });
+        }
+
+        // Show attribute autocomplete
+        function showAttributeAutocomplete(textarea, tagName, partial) {
+            const dropdown = document.getElementById('autocompleteDropdown');
+            const rect = textarea.getBoundingClientRect();
+            const cursorPos = getCursorPosition(textarea);
+            
+            if (!htmlTags[tagName]) {
+                hideAutocomplete();
+                return;
+            }
+
+            // Filter attributes based on partial input
+            currentSuggestions = htmlTags[tagName].attrs.filter(attr => 
+                attr.toLowerCase().startsWith(partial.toLowerCase())
+            ).slice(0, 8);
+
+            if (currentSuggestions.length === 0) {
+                hideAutocomplete();
+                return;
+            }
+
+            // Create dropdown content
+            dropdown.innerHTML = currentSuggestions.map((attr, index) => `
+                <div class="autocomplete-item ${index === 0 ? 'selected' : ''}" data-attr="${attr}" data-index="${index}">
+                    <div>
+                        <div class="tag-name">${attr}=""</div>
+                        <div class="tag-description">속성</div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Position dropdown
+            dropdown.style.left = (cursorPos.left) + 'px';
+            dropdown.style.top = (cursorPos.top + 20) + 'px';
+            dropdown.style.display = 'block';
+            
+            autocompleteVisible = true;
+            selectedIndex = 0;
+
+            // Add click handlers
+            dropdown.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    insertAttribute(textarea, item.dataset.attr, partial);
+                });
+            });
+        }
+
+        // Get cursor position for dropdown placement
+        function getCursorPosition(textarea) {
+            const div = document.createElement('div');
+            const style = getComputedStyle(textarea);
+            
+            div.style.position = 'absolute';
+            div.style.visibility = 'hidden';
+            div.style.whiteSpace = 'pre-wrap';
+            div.style.wordWrap = 'break-word';
+            div.style.font = style.font;
+            div.style.padding = style.padding;
+            div.style.border = style.border;
+            div.style.width = style.width;
+            
+            const text = textarea.value.substring(0, textarea.selectionStart);
+            div.textContent = text;
+            
+            const span = document.createElement('span');
+            span.textContent = '|';
+            div.appendChild(span);
+            
+            document.body.appendChild(div);
+            
+            const rect = textarea.getBoundingClientRect();
+            const spanRect = span.getBoundingClientRect();
+            const divRect = div.getBoundingClientRect();
+            
+            document.body.removeChild(div);
+            
+            return {
+                left: rect.left + (spanRect.left - divRect.left),
+                top: rect.top + (spanRect.top - divRect.top)
+            };
+        }
+
+        // Insert selected tag
+        function insertTag(textarea, tag, partial) {
+            const cursorPos = textarea.selectionStart;
+            const text = textarea.value;
+            const beforeCursor = text.substring(0, cursorPos - partial.length - 1); // -1 for '<'
+            const afterCursor = text.substring(cursorPos);
+            
+            // Check if it's a self-closing tag
+            const selfClosingTags = ['br', 'hr', 'img', 'input', 'meta', 'link'];
+            let insertion;
+            let newCursorPos;
+            
+            if (selfClosingTags.includes(tag)) {
+                insertion = `<${tag}>`;
+                newCursorPos = beforeCursor.length + insertion.length;
+            } else {
+                insertion = `<${tag}></${tag}>`;
+                newCursorPos = beforeCursor.length + tag.length + 2; // Position between tags
+            }
+            
+            textarea.value = beforeCursor + insertion + afterCursor;
+            textarea.setSelectionRange(newCursorPos, newCursorPos);
+            textarea.focus();
+            
+            hideAutocomplete();
+            updateStats();
+            autoUpdatePreview();
+        }
+
+        // Insert selected attribute
+        function insertAttribute(textarea, attr, partial) {
+            const cursorPos = textarea.selectionStart;
+            const text = textarea.value;
+            const beforeCursor = text.substring(0, cursorPos - partial.length);
+            const afterCursor = text.substring(cursorPos);
+            
+            const insertion = `${attr}=""`;
+            const newCursorPos = beforeCursor.length + attr.length + 2; // Position between quotes
+            
+            textarea.value = beforeCursor + insertion + afterCursor;
+            textarea.setSelectionRange(newCursorPos, newCursorPos);
+            textarea.focus();
+            
+            hideAutocomplete();
+            updateStats();
+        }
+
+        // Handle keyboard navigation
+        function handleKeyDown(event) {
+            if (!autocompleteVisible) return;
+            
+            const dropdown = document.getElementById('autocompleteDropdown');
+            const items = dropdown.querySelectorAll('.autocomplete-item');
+            
+            switch (event.key) {
+                case 'ArrowDown':
+                    event.preventDefault();
+                    selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+                    updateSelection(items);
+                    break;
+                    
+                case 'ArrowUp':
+                    event.preventDefault();
+                    selectedIndex = Math.max(selectedIndex - 1, 0);
+                    updateSelection(items);
+                    break;
+                    
+                case 'Enter':
+                    event.preventDefault();
+                    if (selectedIndex >= 0 && items[selectedIndex]) {
+                        const item = items[selectedIndex];
+                        if (item.dataset.tag) {
+                            const textarea = event.target;
+                            const cursorPos = textarea.selectionStart;
+                            const text = textarea.value;
+                            const beforeCursor = text.substring(0, cursorPos);
+                            const match = beforeCursor.match(/<([a-zA-Z]*)$/);
+                            const partial = match ? match[1] : '';
+                            insertTag(textarea, item.dataset.tag, partial);
+                        } else if (item.dataset.attr) {
+                            const textarea = event.target;
+                            const cursorPos = textarea.selectionStart;
+                            const text = textarea.value;
+                            const beforeCursor = text.substring(0, cursorPos);
+                            const match = beforeCursor.match(/\s([a-zA-Z]*)$/);
+                            const partial = match ? match[1] : '';
+                            insertAttribute(textarea, item.dataset.attr, partial);
+                        }
+                    }
+                    break;
+                    
+                case 'Escape':
+                    hideAutocomplete();
+                    break;
+            }
+        }
+
+        // Update selection in dropdown
+        function updateSelection(items) {
+            items.forEach((item, index) => {
+                item.classList.toggle('selected', index === selectedIndex);
+            });
+        }
+
+        // Hide autocomplete
+        function hideAutocomplete() {
+            document.getElementById('autocompleteDropdown').style.display = 'none';
+            autocompleteVisible = false;
+            selectedIndex = -1;
+        }
+
+        // Update character, line, and tag count
+        function updateStats() {
+            const textarea = document.getElementById('codeInput');
+            const text = textarea.value;
+            
+            document.getElementById('charCount').textContent = text.length.toLocaleString();
+            document.getElementById('lineCount').textContent = (text.split('\n').length).toLocaleString();
+            
+            // Count HTML tags
+            const tagMatches = text.match(/<[^>]+>/g);
+            const tagCount = tagMatches ? tagMatches.length : 0;
+            document.getElementById('tagCount').textContent = tagCount.toLocaleString();
+            
+            // Auto-save to localStorage
+            localStorage.setItem('codeNotepad', text);
+        }
+
+        // Format code (basic indentation)
+        function formatCode() {
+            const textarea = document.getElementById('codeInput');
+            let code = textarea.value;
+            
+            if (!code.trim()) {
+                showMessage('포맷할 코드가 없습니다! ⚠️');
+                return;
+            }
+            
+            // Basic HTML formatting
+            let formatted = code
+                .replace(/></g, '>\n<')
+                .replace(/^\s+|\s+$/gm, '')
+                .split('\n')
+                .filter(line => line.trim())
+                .map((line, index, array) => {
+                    let indent = 0;
+                    for (let i = 0; i < index; i++) {
+                        const prevLine = array[i];
+                        if (prevLine.match(/<[^\/][^>]*[^\/]>$/)) indent++;
+                        if (prevLine.match(/<\/[^>]+>$/)) indent--;
+                    }
+                    if (line.match(/^<\/[^>]+>$/)) indent--;
+                    return '  '.repeat(Math.max(0, indent)) + line;
+                })
+                .join('\n');
+            
+            textarea.value = formatted;
+            updateStats();
+            autoUpdatePreview();
+            showMessage('코드가 정리되었습니다! ✨');
+        }
+
+        // Update preview iframe
+        function updatePreview() {
+            const code = document.getElementById('codeInput').value;
+            const iframe = document.getElementById('previewFrame');
+            
+            if (code.trim()) {
+                iframe.srcdoc = code;
+                showMessage('미리보기가 업데이트되었습니다! 👁️');
+            } else {
+                iframe.srcdoc = `<div style='padding: 20px; text-align: center; color: #666; font-family: Arial, sans-serif;'>
+                    <h3>🎨 미리보기 영역</h3>
+                    <p>왼쪽에 HTML 코드를 입력하면<br>여기에 결과가 표시됩니다!</p>
+                    <div style='margin-top: 20px; padding: 15px; background: #f0f9ff; border-radius: 8px; border-left: 4px solid #3b82f6;'>
+                        <p style='margin: 0; font-size: 14px;'><strong>💡 팁:</strong> &lt;를 입력하면 자동완성이 나타납니다!</p>
+                    </div>
+                </div>`;
+            }
+        }
+
+        // Auto update preview with debounce
+        function autoUpdatePreview() {
+            clearTimeout(autoUpdateTimeout);
+            autoUpdateTimeout = setTimeout(() => {
+                updatePreview();
+            }, 1000);
+        }
+
+        // Open preview in new tab
+        function openInNewTab() {
+            const code = document.getElementById('codeInput').value;
+            if (!code.trim()) {
+                showMessage('미리보기할 코드가 없습니다! ⚠️');
+                return;
+            }
+            
+            const newWindow = window.open();
+            newWindow.document.write(code);
+            newWindow.document.close();
+            showMessage('새 탭에서 열었습니다! 🚀');
+        }
+
+        // Copy code to clipboard
+        function copyCode() {
+            const textarea = document.getElementById('codeInput');
+            textarea.select();
+            document.execCommand('copy');
+            showMessage('코드가 클립보드에 복사되었습니다! 📋');
+        }
+
+        // Clear all content
+        function clearCode() {
+            if (confirm('정말로 모든 내용을 지우시겠습니까?')) {
+                document.getElementById('codeInput').value = '';
+                updateStats();
+                showMessage('내용이 지워졌습니다! 🗑️');
+            }
+        }
+
+        // Toggle word wrap
+        function toggleWrap() {
+            const textarea = document.getElementById('codeInput');
+            const btn = document.getElementById('wrapBtn');
+            
+            isWrapEnabled = !isWrapEnabled;
+            textarea.style.whiteSpace = isWrapEnabled ? 'pre-wrap' : 'pre';
+            textarea.style.overflowX = isWrapEnabled ? 'hidden' : 'auto';
+            btn.textContent = isWrapEnabled ? '줄바꿈' : '스크롤';
+            btn.classList.toggle('bg-blue-200');
+        }
+
+        // Toggle dark mode
+        function toggleTheme() {
+            const textarea = document.getElementById('codeInput');
+            const btn = document.getElementById('themeBtn');
+            
+            isDarkMode = !isDarkMode;
+            
+            if (isDarkMode) {
+                textarea.classList.add('bg-gray-900', 'text-green-400', 'border-gray-700');
+                textarea.classList.remove('bg-white', 'text-gray-900', 'border-gray-300');
+                btn.textContent = '라이트';
+                btn.classList.add('bg-blue-200');
+            } else {
+                textarea.classList.remove('bg-gray-900', 'text-green-400', 'border-gray-700');
+                textarea.classList.add('bg-white', 'text-gray-900', 'border-gray-300');
+                btn.textContent = '다크';
+                btn.classList.remove('bg-blue-200');
+            }
+        }
+
+        // Show success message
+        function showMessage(text) {
+            const message = document.getElementById('successMessage');
+            const messageText = document.getElementById('messageText');
+            
+            messageText.textContent = text;
+            message.classList.remove('translate-x-full');
+            
+            setTimeout(() => {
+                message.classList.add('translate-x-full');
+            }, 3000);
+        }
+
+        // Initialize on page load
+        window.onload = function() {
+            initResizer();
+            
+            const saved = localStorage.getItem('codeNotepad');
+            if (saved) {
+                document.getElementById('codeInput').value = saved;
+                updateStats();
+            }
+        };
+
+        // Auto-save every 5 seconds
+        setInterval(() => {
+            const text = document.getElementById('codeInput').value;
+            if (text.trim()) {
+                localStorage.setItem('codeNotepad', text);
+            }
+        }, 5000);
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96b437b5426beaa6',t:'MTc1NDU0MjkwMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
